@@ -8,8 +8,13 @@ import { CliCommand } from '@sidekick-coder/zenith-kit/server/services/CliServic
 import { tryCatch } from '@sidekick-coder/zenith-kit/shared'
 
 const execFile = promisify(execFileCallback)
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const releaseFiles = ['package.json', 'README.md', 'zenith.config.yml'] as const
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const files = [
+    'package.json',
+    'package-lock.json',
+    'README.md',
+    'zenith.config.yml'
+]
 
 async function operation<T>(label: string, action: () => Promise<T>) {
     console.info(`[release] ${label}`)
@@ -46,14 +51,14 @@ async function exists(path: string) {
 }
 
 async function main(message?: string) {
-    const temporaryDirectory = await mkdtemp(join(tmpdir(), `${basename(repositoryRoot)}-release-`))
+    const temporaryDirectory = await mkdtemp(join(tmpdir(), `${basename(root)}-release-`))
     const workingDirectory = join(temporaryDirectory, 'repository')
     const artifactsDirectory = join(temporaryDirectory, 'artifacts')
     const releaseWorktree = join(temporaryDirectory, 'release')
     let releaseWorktreeCreated = false
 
     const [error] = await tryCatch(async () => {
-        await operation('Copying repository to a temporary directory', () => cp(repositoryRoot, workingDirectory, {
+        await operation('Copying repository to a temporary directory', () => cp(root, workingDirectory, {
             recursive: true,
             filter: (source) => !['node_modules', 'dist'].includes(basename(source)),
         }))
@@ -64,7 +69,7 @@ async function main(message?: string) {
             throw new Error('Build completed without creating dist.')
         }
 
-        for (const file of releaseFiles) {
+        for (const file of files) {
             if (!await exists(join(workingDirectory, file))) {
                 throw new Error(`Release input is missing after build: ${file}`)
             }
@@ -75,15 +80,15 @@ async function main(message?: string) {
             join(artifactsDirectory, 'dist'),
             { recursive: true },
         ))
-        for (const file of releaseFiles) {
+        for (const file of files) {
             await operation(`Saving ${file}`, () => cp(join(workingDirectory, file), join(artifactsDirectory, file)))
         }
 
-        await run('git', ['worktree', 'add', '--detach', releaseWorktree], repositoryRoot)
+        await run('git', ['worktree', 'add', '--detach', releaseWorktree], root)
         releaseWorktreeCreated = true
 
         const releaseExists = Boolean(
-            (await run('git', ['branch', '--list', 'release'], repositoryRoot)).stdout.trim(),
+            (await run('git', ['branch', '--list', 'release'], root)).stdout.trim(),
         )
 
         if (releaseExists) {
@@ -101,25 +106,28 @@ async function main(message?: string) {
             join(releaseWorktree, 'dist'),
             { recursive: true },
         ))
-        for (const file of releaseFiles) {
+        for (const file of files) {
             await operation(`Copying ${file} to the release branch`, () => cp(
                 join(artifactsDirectory, file),
                 join(releaseWorktree, file),
             ))
         }
 
-        const commitMessage = message || (await run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repositoryRoot)).stdout.trim()
+        const commitMessage = message || (await run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], root)).stdout.trim()
 
-        await run('git', ['add', '-f', 'dist', ...releaseFiles], releaseWorktree)
+        await run('git', ['add', '-f', 'dist', ...files], releaseWorktree)
         await run('git', ['commit', '--allow-empty', '-m', commitMessage], releaseWorktree)
     })
 
     const [cleanupError] = await tryCatch(async () => {
         if (releaseWorktreeCreated) {
-            await run('git', ['worktree', 'remove', '--force', releaseWorktree], repositoryRoot)
+            await run('git', ['worktree', 'remove', '--force', releaseWorktree], root)
         }
 
-        await operation('Removing temporary files', () => rm(temporaryDirectory, { recursive: true, force: true }))
+        await operation('Removing temporary files', () => rm(temporaryDirectory, {
+            recursive: true,
+            force: true
+        }))
     })
 
     if (error && cleanupError) {
