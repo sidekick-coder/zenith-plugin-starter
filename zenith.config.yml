@@ -1,9 +1,19 @@
 id: starter
 name: my-plugin
 description: A plugin for zenith
-branches:
-    - branch: main
-      label: Main
 
-    - branch: release
-      label: Release
+# Configure other plugins that your plugin depends on
+# dependencies:
+#   - name: my-dependency-plugin
+#   - repository: @sidekick-coder/zenith-plugin-storage
+
+# Configure one or more aliases for your plugin
+# alias:
+#   - name: my-plugin
+
+# Configure the branches that will be shown in the plugin's settings page
+# branches:
+#     - branch: main
+#
+#     - branch: release
+#       main: true
