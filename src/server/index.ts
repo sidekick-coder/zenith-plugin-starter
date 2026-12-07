@@ -1,5 +1,5 @@
-// import { emmitter } from '@sidekick-coder/zenith-kit/server'
 import { definePlugin } from '@sidekick-coder/zenith-kit/shared'
+// import { emmitter } from '@sidekick-coder/zenith-kit/server'
 // import path from 'node:path'
 
 export default definePlugin(async () => {
